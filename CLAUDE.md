@@ -1,7 +1,7 @@
 # CLAUDE.md: rules for AI in this project
 
 ## 1. About the project
-A web app for an NGO's ration desk. Volunteers register families, add ration stock, and distribute monthly ration packages. The system decides each family's eligibility by income per person (family income divided by members). A supervisor checks review cases and views monthly reports.
+A web app for an NGO's ration desk. Volunteers can register families, add ration stock, and distribute monthly ration packages. The system decides each family's eligibility by income per person (family income divided by members). A supervisor checks review cases and views monthly reports.
 - Who uses it: volunteers at a welfare desk in Karachi, and a supervisor.
 - CLIENT-BRIEF.md has the full client rules (R1–R26). Read it first.
 
