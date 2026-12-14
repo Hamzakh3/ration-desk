@@ -16,7 +16,7 @@ Today the desk keeps families in a paper register, so some families are written 
 - As a family, I want my full CNIC never to be shown on screen, so that my details stay safe.
 
 ## 3. Rules
-- R1: Every family needs the name of the head of the family. Spaces at the start and end are removed. A name that is empty or only spaces is refused.
+- R1: Every family needs the name of the head of the family. Spaces at the start and end are removed. A name that is empty or only spaces is refused. After removing those spaces, the name can have at most 100 characters.
 - R2: The CNIC must be 5 digits, a dash, 7 digits, a dash, 1 digit, like 42101-1234567-1. Nothing else is accepted.
 - R3: The phone must be exactly 11 digits, only digits, and start with 03, like 03001234567.
 - R4: The area must be exactly one of: Naya Nazimabad, Orangi, Korangi, Lyari, Malir.
@@ -34,6 +34,10 @@ Base family (made up): Ali Raza, 42101-1234567-1, 03001234567, Orangi, 4 members
 - R1-b: Given the name "" (empty), when we register, then it is refused with "Name is required".
 - R1-c: Given the name "   " (only spaces), when we register, then it is refused with "Name is required".
 - R1-d: Given the name "  Ali Raza  ", when we register, then it is saved as "Ali Raza".
+- R1-e: Given a name of 99 characters, when we register, then it is accepted.
+- R1-f: Given a name of 100 characters, when we register, then it is accepted.
+- R1-g: Given a name of 101 characters, when we register, then it is refused with "Name must be 100 characters or less".
+- R1-h: Given a name of 100 characters with 2 spaces before and 2 after, when we register, then it is accepted and saved as the 100 characters.
 - R2-a: Given CNIC 42101-1234567-1, when we register, then it is accepted.
 - R2-b: Given CNIC 4210112345671 (no dashes), when we register, then it is refused with "CNIC must look like 42101-1234567-1".
 - R2-c: Given CNIC 4210-1234567-1 (4 digits first), when we register, then it is refused.
@@ -100,8 +104,10 @@ Base family (made up): Ali Raza, 42101-1234567-1, 03001234567, Orangi, 4 members
 | R6: Is an income of Rs 0 allowed? | Yes. Negative and decimal amounts are refused. |
 | R8: Can a supervisor approve a review family? | Not in this version. Review is only a mark. |
 | R1: What is a valid name? | Any name that is not empty after removing spaces at the start and end. |
+| R1: Is there a maximum name length? | Yes, 100 characters, counted after removing spaces at the start and end. Message: "Name must be 100 characters or less". |
 | R8: Is exactly Rs 8,000 per person eligible? | Yes ("up to Rs 8,000"). |
 | R8: Is exactly Rs 12,000 per person review? | Yes ("up to Rs 12,000"). |
 
 ## 8. Change log
 - v1 (2026-12-14): first version
+- v2 (2026-12-14): R1 now has a maximum of 100 characters (after trimming). Added R1-e to R1-h.
