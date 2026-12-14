@@ -40,9 +40,10 @@ Saved in localStorage under the key `ration-desk`. Later features add `stock` an
 | checkName(name) | string | error text or null; trimmed name must be 1–100 characters | R1 |
 | checkCnic(cnic) | string | error text or null; pattern `^\d{5}-\d{7}-\d$` | R2 |
 | checkPhone(phone) | string | error text or null; pattern `^03\d{9}$` | R3 |
+| cleanInput(input) | FamilyInput | a copy: name and area trimmed, all spaces removed from CNIC and phone | R1–R4 |
 | checkArea(area) | string | error text or null; must be in AREAS | R4 |
 | checkMembers(n) | number | error text or null; whole number 1–20 | R5 |
-| checkIncome(n) | number | error text or null; whole number ≥ 0 | R6 |
+| checkIncome(n) | number | error text or null; whole number 0–500,000 | R6 |
 | getStatus(income, members) | numbers | "eligible" / "review" / "not_eligible" | R8 |
 | desk.registerFamily(input) | FamilyInput | { ok: true, status } or { ok: false, error } | R1–R8, R10 |
 | desk.getFamily(cnic) | string | a copy of the Family, or undefined | R7 |
@@ -53,8 +54,8 @@ Saved in localStorage under the key `ration-desk`. Later features add `stock` an
 
 Notes:
 - `getStatus` compares whole numbers and does not divide: `income <= 8000 × members` → eligible; `income <= 12000 × members` → review; otherwise not eligible. This matches R8 exactly, with no rounding errors.
-- The name is trimmed before it is checked and saved. The CNIC and phone are not trimmed (spec edge case).
-- Error messages are the exact texts from spec section 4: "Name is required", "Name must be 100 characters or less", "CNIC must look like 42101-1234567-1", "Phone must be 11 digits and start with 03", "Choose an area from the list", "Members must be a whole number from 1 to 20", "Income must be a whole number of rupees", "This CNIC is already registered".
+- `registerFamily` first calls `cleanInput`, then checks and saves the cleaned values (spec v3). Name and area: start and end spaces removed. CNIC and phone: all spaces removed. The duplicate checks use the cleaned CNIC and phone. The CNIC duplicate is checked before the phone duplicate (spec v4).
+- Error messages are the exact texts from spec section 4: "Name is required", "Name must be 100 characters or less", "CNIC must look like 42101-1234567-1", "Phone must be 11 digits and start with 03, like 03001234567", "Choose an area from the list", "Members must be a whole number from 1 to 20", "Income must be a whole number of rupees", "Income must be Rs 500,000 or less", "This CNIC is already registered", "This phone is already used by another family".
 - ⚠ **Contract change:** `listFamilies()` is new. The page needs it to show the family list. It is added to the `RationDesk` type, and to the list in CLAUDE.md §10 (CLAUDE.md says to add new functions there). No existing name, input or output changes.
 
 ## 5. Screens
@@ -86,14 +87,19 @@ All tests are in `tests/01-families.test.ts`. Each test makes a new desk with `c
 | R2 CNIC with 6 middle digits is refused | R2-d | tests/01-families.test.ts |
 | R2 CNIC with 8 middle digits is refused | R2-e | tests/01-families.test.ts |
 | R2 CNIC with a letter is refused | R2-f | tests/01-families.test.ts |
+| R2 CNIC with a space at the end is accepted and saved without it | R2-g | tests/01-families.test.ts |
+| R2 CNIC with spaces at the start and inside is accepted and saved without them | R2-h | tests/01-families.test.ts |
 | R3 11-digit phone is accepted | R3-a | tests/01-families.test.ts |
 | R3 10-digit phone is refused | R3-b | tests/01-families.test.ts |
 | R3 12-digit phone is refused | R3-c | tests/01-families.test.ts |
 | R3 phone starting 04 is refused | R3-d | tests/01-families.test.ts |
 | R3 phone with a dash is refused | R3-e | tests/01-families.test.ts |
+| R3 phone with spaces at the start and end is accepted and saved without them | R3-f | tests/01-families.test.ts |
+| R3 phone with a space inside is accepted and saved without it | R3-g | tests/01-families.test.ts |
 | R4 each of the 5 areas is accepted | R4-a | tests/01-families.test.ts |
 | R4 unknown area is refused | R4-b | tests/01-families.test.ts |
 | R4 area in small letters is refused | R4-c | tests/01-families.test.ts |
+| R4 area with spaces around is accepted and saved trimmed | R4-d | tests/01-families.test.ts |
 | R5 0 members is refused | R5-a | tests/01-families.test.ts |
 | R5 1 member is accepted | R5-b | tests/01-families.test.ts |
 | R5 2 members is accepted | R5-c | tests/01-families.test.ts |
@@ -105,8 +111,13 @@ All tests are in `tests/01-families.test.ts`. Each test makes a new desk with `c
 | R6 income 20000 is accepted | R6-b | tests/01-families.test.ts |
 | R6 income -1 is refused | R6-c | tests/01-families.test.ts |
 | R6 income 15000.5 is refused | R6-d | tests/01-families.test.ts |
+| R6 income 499999 is accepted | R6-e | tests/01-families.test.ts |
+| R6 income 500000 is accepted | R6-f | tests/01-families.test.ts |
+| R6 income 500001 is refused | R6-g | tests/01-families.test.ts |
 | R7 same CNIC twice is refused, count stays 1 | R7-a | tests/01-families.test.ts |
-| R7 different CNIC is accepted | R7-b | tests/01-families.test.ts |
+| R7 different CNIC and phone is accepted | R7-b | tests/01-families.test.ts |
+| R7 same phone with another CNIC is refused, count stays 1 | R7-c | tests/01-families.test.ts |
+| R7 same CNIC and same phone shows the CNIC message | R7-d | tests/01-families.test.ts |
 | R8 7999 / 1 is eligible | R8-a | tests/01-families.test.ts |
 | R8 8000 / 1 is eligible | R8-b | tests/01-families.test.ts |
 | R8 8001 / 1 is review | R8-c | tests/01-families.test.ts |
@@ -123,12 +134,12 @@ All tests are in `tests/01-families.test.ts`. Each test makes a new desk with `c
 | R9 list and success message show only the masked CNIC | R9-b | manual check on /families (see note below) |
 | R10 several bad fields: refused, 0 families | R10-a | tests/01-families.test.ts |
 | R10 refused duplicate leaves first family unchanged | R10-b | tests/01-families.test.ts |
-| Edge: CNIC with a space before or after is refused | R2 (edge case) | tests/01-families.test.ts |
-| Edge: phone with a space before or after is refused | R3 (edge case) | tests/01-families.test.ts |
 | Edge: members typed as text ("four" becomes NaN) is refused | R5 (edge case) | tests/01-families.test.ts |
 | Edge: 8000.25 per person (32001 / 4) is review, no rounding | R8 (edge case) | tests/01-families.test.ts |
-| Edge: 1,000,000 / 1 is accepted and not eligible | R6, R8 (edge case) | tests/01-families.test.ts |
+| Edge: 1,000,000 / 1 is refused (over the income limit) | R6 (edge case) | tests/01-families.test.ts |
+| Edge: 500,000 / 1 is accepted and not eligible | R6, R8 (edge case) | tests/01-families.test.ts |
 | Edge: same CNIC with a different name is refused | R7 (edge case) | tests/01-families.test.ts |
+| Edge: same phone typed with spaces is refused | R7 (edge case) | tests/01-families.test.ts |
 | Edge: several wrong fields show the message of the first one in rule order | R10 (edge case) | tests/01-families.test.ts |
 | Saved data comes back: createRationDesk(getData()) keeps the families and still refuses a duplicate | R7, R10 (support) | tests/01-families.test.ts |
 | Broken saved data starts an empty desk without an error | R10 (support) | tests/01-families.test.ts |

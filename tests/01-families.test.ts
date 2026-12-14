@@ -59,11 +59,13 @@ function statusOf(members: number, income: number) {
 const NAME_ERROR = "Name is required";
 const NAME_LONG_ERROR = "Name must be 100 characters or less";
 const CNIC_ERROR = "CNIC must look like 42101-1234567-1";
-const PHONE_ERROR = "Phone must be 11 digits and start with 03";
+const PHONE_ERROR = "Phone must be 11 digits and start with 03, like 03001234567";
 const AREA_ERROR = "Choose an area from the list";
 const MEMBERS_ERROR = "Members must be a whole number from 1 to 20";
 const INCOME_ERROR = "Income must be a whole number of rupees";
+const INCOME_MAX_ERROR = "Income must be Rs 500,000 or less";
 const DUPLICATE_ERROR = "This CNIC is already registered";
+const PHONE_DUPLICATE_ERROR = "This phone is already used by another family";
 
 describe("R1: name of the head of the family", () => {
   it('R1-a: name "Ali Raza" is accepted', () => {
@@ -126,6 +128,16 @@ describe("R2: CNIC format", () => {
   it("R2-f: CNIC with a letter is refused", () => {
     expectRefused(family({ cnic: "42101-12345A7-1" }), CNIC_ERROR);
   });
+
+  it("R2-g: CNIC with a space at the end is accepted and saved without it", () => {
+    const desk = expectAccepted(family({ cnic: "42101-1234567-1 " }));
+    expect(desk.getFamily("42101-1234567-1")?.cnic).toBe("42101-1234567-1");
+  });
+
+  it("R2-h: CNIC with spaces at the start and inside is accepted and saved without them", () => {
+    const desk = expectAccepted(family({ cnic: " 42101 -1234567-1" }));
+    expect(desk.getFamily("42101-1234567-1")?.cnic).toBe("42101-1234567-1");
+  });
 });
 
 describe("R3: phone", () => {
@@ -148,6 +160,16 @@ describe("R3: phone", () => {
   it("R3-e: phone with a dash is refused", () => {
     expectRefused(family({ phone: "0300-1234567" }), PHONE_ERROR);
   });
+
+  it("R3-f: phone with spaces at the start and end is accepted and saved without them", () => {
+    const desk = expectAccepted(family({ phone: " 03001234567 " }));
+    expect(desk.getFamily(base.cnic)?.phone).toBe("03001234567");
+  });
+
+  it("R3-g: phone with a space inside is accepted and saved without it", () => {
+    const desk = expectAccepted(family({ phone: "0300 1234567" }));
+    expect(desk.getFamily(base.cnic)?.phone).toBe("03001234567");
+  });
 });
 
 describe("R4: area", () => {
@@ -163,6 +185,11 @@ describe("R4: area", () => {
 
   it('R4-c: area "orangi" in small letters is refused', () => {
     expectRefused(family({ area: "orangi" }), AREA_ERROR);
+  });
+
+  it('R4-d: area "  Orangi  " is accepted and saved as "Orangi"', () => {
+    const desk = expectAccepted(family({ area: "  Orangi  " }));
+    expect(desk.getFamily(base.cnic)?.area).toBe("Orangi");
   });
 });
 
@@ -212,9 +239,21 @@ describe("R6: monthly family income", () => {
   it("R6-d: income Rs 15,000.50 is refused", () => {
     expectRefused(family({ income: 15000.5 }), INCOME_ERROR);
   });
+
+  it("R6-e: income Rs 499,999 is accepted", () => {
+    expectAccepted(family({ income: 499999 }));
+  });
+
+  it("R6-f: income Rs 500,000 is accepted", () => {
+    expectAccepted(family({ income: 500000 }));
+  });
+
+  it("R6-g: income Rs 500,001 is refused", () => {
+    expectRefused(family({ income: 500001 }), INCOME_MAX_ERROR);
+  });
 });
 
-describe("R7: no duplicate CNIC", () => {
+describe("R7: no duplicate CNIC or phone", () => {
   it("R7-a: same CNIC twice is refused and there is still 1 family", () => {
     const desk = createRationDesk();
     expect(desk.registerFamily(family()).ok).toBe(true);
@@ -226,8 +265,22 @@ describe("R7: no duplicate CNIC", () => {
   it("R7-b: a different CNIC is accepted", () => {
     const desk = createRationDesk();
     expect(desk.registerFamily(family()).ok).toBe(true);
-    expect(desk.registerFamily(family({ cnic: "42101-7654321-3" })).ok).toBe(true);
+    expect(desk.registerFamily(family({ cnic: "42101-7654321-3", phone: "03111234567" })).ok).toBe(true);
     expect(countFamilies(desk)).toBe(2);
+  });
+
+  it("R7-c: same phone with another CNIC is refused and there is still 1 family", () => {
+    const desk = createRationDesk();
+    expect(desk.registerFamily(family()).ok).toBe(true);
+    const result = desk.registerFamily(family({ cnic: "42101-7654321-3" }));
+    expect(result).toEqual({ ok: false, error: PHONE_DUPLICATE_ERROR });
+    expect(countFamilies(desk)).toBe(1);
+  });
+
+  it("R7-d: same CNIC and same phone shows the CNIC message first", () => {
+    const desk = createRationDesk();
+    desk.registerFamily(family());
+    expect(desk.registerFamily(family())).toEqual({ ok: false, error: DUPLICATE_ERROR });
   });
 });
 
@@ -317,14 +370,12 @@ describe("R10: nothing saved on error", () => {
 });
 
 describe("Edge cases (spec §5)", () => {
-  it("Edge R2: CNIC with a space before or after is refused", () => {
-    expectRefused(family({ cnic: " 42101-1234567-1" }), CNIC_ERROR);
-    expectRefused(family({ cnic: "42101-1234567-1 " }), CNIC_ERROR);
-  });
-
-  it("Edge R3: phone with a space before or after is refused", () => {
-    expectRefused(family({ phone: " 03001234567" }), PHONE_ERROR);
-    expectRefused(family({ phone: "03001234567 " }), PHONE_ERROR);
+  it("Edge R2/R7: CNIC with spaces is a duplicate of the same CNIC without spaces", () => {
+    const desk = createRationDesk();
+    desk.registerFamily(family());
+    const result = desk.registerFamily(family({ cnic: " 42101-1234567-1 " }));
+    expect(result).toEqual({ ok: false, error: DUPLICATE_ERROR });
+    expect(countFamilies(desk)).toBe(1);
   });
 
   it('Edge R5: members typed as text ("four" becomes NaN) is refused', () => {
@@ -335,8 +386,12 @@ describe("Edge cases (spec §5)", () => {
     expect(statusOf(4, 32001)).toBe("review");
   });
 
-  it("Edge R6/R8: Rs 1,000,000 with 1 member is accepted and not eligible", () => {
-    expect(statusOf(1, 1000000)).toBe("not_eligible");
+  it("Edge R6: Rs 1,000,000 with 1 member is refused (over the income limit)", () => {
+    expectRefused(family({ members: 1, income: 1000000 }), INCOME_MAX_ERROR);
+  });
+
+  it("Edge R6/R8: Rs 500,000 with 1 member is accepted and not eligible", () => {
+    expect(statusOf(1, 500000)).toBe("not_eligible");
   });
 
   it("Edge R7: same CNIC with a different name is refused", () => {
@@ -347,11 +402,52 @@ describe("Edge cases (spec §5)", () => {
     expect(countFamilies(desk)).toBe(1);
   });
 
+  it("Edge R7: same phone typed with spaces is refused", () => {
+    const desk = createRationDesk();
+    desk.registerFamily(family());
+    const result = desk.registerFamily(family({ cnic: "42101-7654321-3", phone: "0300 1234567" }));
+    expect(result).toEqual({ ok: false, error: PHONE_DUPLICATE_ERROR });
+    expect(countFamilies(desk)).toBe(1);
+  });
+
   it("Edge R10: several wrong fields show the first one in rule order", () => {
     expectRefused(family({ name: "", cnic: "bad", members: 0 }), NAME_ERROR);
     expectRefused(family({ cnic: "bad", phone: "123" }), CNIC_ERROR);
     expectRefused(family({ phone: "123", area: "Gulshan" }), PHONE_ERROR);
     expectRefused(family({ area: "Gulshan", members: 0 }), AREA_ERROR);
     expectRefused(family({ members: 0, income: -1 }), MEMBERS_ERROR);
+  });
+});
+
+describe("Saved data (support for R7, R10)", () => {
+  it("saved data comes back with createRationDesk(getData())", () => {
+    const first = createRationDesk();
+    first.registerFamily(family());
+    first.registerFamily(family({ name: "Sara Khan", cnic: "42101-7654321-3", phone: "03111234567", members: 1, income: 9000 }));
+
+    const second = createRationDesk(first.getData());
+    const list = (second as DeskWithList).listFamilies();
+    expect(list.map((f) => f.cnic)).toEqual(["42101-1234567-1", "42101-7654321-3"]);
+    expect(second.getFamily("42101-7654321-3")?.status).toBe("review");
+    expect(second.registerFamily(family())).toEqual({ ok: false, error: DUPLICATE_ERROR });
+    expect(countFamilies(second)).toBe(2);
+  });
+
+  it("broken saved data starts an empty desk without an error", () => {
+    const broken: unknown[] = [
+      undefined,
+      null,
+      "not data",
+      42,
+      [],
+      {},
+      { families: "nope" },
+      { families: [{ name: "x" }] },
+    ];
+    for (const saved of broken) {
+      const desk = createRationDesk(saved);
+      expect(countFamilies(desk)).toBe(0);
+      expect(desk.registerFamily(family()).ok).toBe(true);
+    }
   });
 });
