@@ -6,7 +6,7 @@
 
 ### Phase 1: Mask the CNIC
 - [ ] 1 (R9): Write the test for maskCnic (R9-a) | Files: tests/01-families.test.ts | Done when: the test runs and fails
-- [ ] 2 (R9): Build maskCnic | Files: lib/ration-desk.ts | Done when: the task 1 test passes
+- [x] 2 (R9): Build maskCnic | Files: lib/ration-desk.ts | Done when: the task 1 test passes
 
 ### Phase 2: Name and CNIC
 - [ ] 3 (R1, R2): Write tests R1-a to R1-h, R2-a to R2-f, and the edge case "CNIC with a space before or after" | Files: tests/01-families.test.ts | Done when: the tests run and fail
