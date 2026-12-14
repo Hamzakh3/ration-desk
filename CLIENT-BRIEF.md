@@ -62,3 +62,7 @@ Use only made-up names, CNICs and phone numbers. Never use real people's details
 
 ## Questions?
 Some details are missing on purpose. Ask us in the client meeting.
+R6: could we add each member income while registring the family and sum all members income? or only record family head income? 
+R8: The detail says review families receive no ration, but does not  define how the review decision works. Is there any option to approve or not?
+R14: Show low stock warning for each item or show low stock warning if one of them quantity is low?
+R26: .csv export file have all records? or export with filter data so management easily get the relevant data?
