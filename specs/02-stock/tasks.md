@@ -6,7 +6,7 @@
 
 ### Phase 1: Start stock
 - [ ] 1 (R11): Write tests R11-a and R11-b | Files: tests/02-stock.test.ts | Done when: the tests run and fail (if one already passes because getStock returns zeros today, write down which one and why)
-- [ ] 2 (R11): Add ITEM_UNITS and isItem, keep a `stock` object (all 0) in the desk, and make getStock return a copy of it | Files: lib/ration-desk.ts | Done when: the task 1 tests pass and all Feature 1 tests still pass
+- [x] 2 (R11): Add ITEM_UNITS and isItem, keep a `stock` object (all 0) in the desk, and make getStock return a copy of it | Files: lib/ration-desk.ts | Done when: the task 1 tests pass and all Feature 1 tests still pass
 
 ### Phase 2: Add stock: quantity
 - [ ] 3 (R12): Write tests R12-a to R12-k and the edge cases "ten", empty quantity, 1,000,000 and 100,000 + 100,000 | Files: tests/02-stock.test.ts | Done when: the new tests run and fail

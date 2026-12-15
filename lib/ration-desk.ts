@@ -130,6 +130,22 @@ function firstError(input: FamilyInput): string | null {
   );
 }
 
+// ---------- Feature 2: stock data and checks ----------
+
+/** R11: the unit of each item. */
+export const ITEM_UNITS: Record<Item, string> = {
+  flour: "kg",
+  rice: "kg",
+  sugar: "kg",
+  oil: "litres",
+  daal: "kg",
+};
+
+/** R11, R12: true only if the text is exactly one of the 5 items (no trimming, no case change). */
+export function isItem(item: string): item is Item {
+  return (ITEMS as readonly string[]).includes(item);
+}
+
 // ---------- Saved data ----------
 
 type SavedData = { families: Family[] };
@@ -174,6 +190,7 @@ const NOT_BUILT: Fail = { ok: false, error: "Not built yet" };
  */
 export function createRationDesk(saved?: DeskData): RationDesk {
   const data = readSaved(saved);
+  const stock: Record<Item, number> = emptyCounts(ITEMS); // R11: every item starts at 0
 
   function findFamily(cnic: string): Family | undefined {
     return data.families.find((f) => f.cnic === cnic);
@@ -209,12 +226,13 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return { families: data.families.map((f) => ({ ...f })) };
     },
 
-    // Later features (Stock, Distribution, Report). Safe placeholders until built.
+    // Not built yet: addStock and getLowStockItems (Feature 2 tasks 4 and 12),
+    // distribute (Feature 3), getMonthlyReport (Feature 4). Safe placeholders until built.
     addStock() {
       return NOT_BUILT;
     },
     getStock() {
-      return emptyCounts(ITEMS);
+      return { ...stock };
     },
     getLowStockItems() {
       return [];
