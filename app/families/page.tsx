@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { AREAS, cleanInput, createRationDesk, maskCnic, type Family, type FamilyInput } from "@/lib/ration-desk";
 import { loadDesk, saveDesk } from "@/utils/storage";
-import { formatRupees } from "@/utils";
+import { formatRupees, toNumber } from "@/utils";
 import Button from "@/app/components/Button";
 import StatusBadge, { statusLabel } from "@/app/components/StatusBadge";
 
@@ -12,11 +12,6 @@ type Form = { name: string; cnic: string; phone: string; area: string; members: 
 type Message = { kind: "ok" | "error"; text: string };
 
 const EMPTY_FORM: Form = { name: "", cnic: "", phone: "", area: "", members: "", income: "" };
-
-/** Empty or text becomes NaN, so lib refuses it with a clear message. */
-function toNumber(text: string): number {
-  return text.trim() === "" ? NaN : Number(text);
-}
 
 function toInput(form: Form): FamilyInput {
   return { ...form, members: toNumber(form.members), income: toNumber(form.income) };

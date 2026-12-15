@@ -146,9 +146,42 @@ export function isItem(item: string): item is Item {
   return (ITEMS as readonly string[]).includes(item);
 }
 
+const QUANTITY_MAX = 100000;
+const SMALL_MAX_MEMBERS = 4;
+
+/** R13: the amounts in each package. */
+export const PACKAGES: { small: Record<Item, number>; large: Record<Item, number> } = {
+  small: { flour: 10, rice: 5, sugar: 2, oil: 2, daal: 2 },
+  large: { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 },
+};
+
+/** R14: an item is low when its count is below its limit (5 large packages). */
+export const LOW_LIMITS: Record<Item, number> = { flour: 100, rice: 50, sugar: 20, oil: 20, daal: 20 };
+
+export function checkItem(item: string): string | null {
+  return isItem(item) ? null : "Choose an item from the list";
+}
+
+/** R12, R15: a whole number from 1 to 100,000. */
+export function checkQuantity(quantity: number): string | null {
+  if (!Number.isInteger(quantity) || quantity < 1) return "Quantity must be a whole number above 0";
+  if (quantity > QUANTITY_MAX) return "Quantity must be 100,000 or less";
+  return null;
+}
+
+/** R13: Small for 1–4 members, Large for 5 or more. Returns a copy. */
+export function getPackage(members: number): Record<Item, number> {
+  return { ...(members <= SMALL_MAX_MEMBERS ? PACKAGES.small : PACKAGES.large) };
+}
+
+/** R14: items below their limit, in ITEMS order. */
+export function findLowItems(stock: Record<Item, number>): Item[] {
+  return ITEMS.filter((item) => stock[item] < LOW_LIMITS[item]);
+}
+
 // ---------- Saved data ----------
 
-type SavedData = { families: Family[] };
+type SavedData = { families: Family[]; stock: Record<Item, number> };
 
 const STATUSES: readonly Status[] = ["eligible", "review", "not_eligible"];
 
@@ -169,11 +202,33 @@ function isSavedFamily(value: unknown): value is Family {
   );
 }
 
+function isSavedStock(value: unknown): value is Record<Item, number> {
+  if (!isRecord(value)) return false;
+  return ITEMS.every((item) => {
+    const count = value[item];
+    return typeof count === "number" && Number.isInteger(count) && count >= 0;
+  });
+}
+
+function readFamilies(saved: Record<string, unknown>): Family[] {
+  const families = saved.families;
+  if (!Array.isArray(families) || !families.every(isSavedFamily)) return [];
+  return families.map((f) => ({ ...f }));
+}
+
+/** R11, R15: missing or broken stock gives every item at 0. */
+function readStock(saved: Record<string, unknown>): Record<Item, number> {
+  const stock = saved.stock;
+  if (!isSavedStock(stock)) return emptyCounts(ITEMS);
+  const counts = emptyCounts(ITEMS);
+  for (const item of ITEMS) counts[item] = stock[item];
+  return counts;
+}
+
 /** Missing or broken saved data gives an empty desk. Never throws. */
 function readSaved(saved: DeskData): SavedData {
-  if (!isRecord(saved) || !Array.isArray(saved.families)) return { families: [] };
-  if (!saved.families.every(isSavedFamily)) return { families: [] };
-  return { families: saved.families.map((f) => ({ ...f })) };
+  if (!isRecord(saved)) return { families: [], stock: emptyCounts(ITEMS) };
+  return { families: readFamilies(saved), stock: readStock(saved) };
 }
 
 function emptyCounts<K extends string>(keys: readonly K[]): Record<K, number> {
@@ -190,7 +245,7 @@ const NOT_BUILT: Fail = { ok: false, error: "Not built yet" };
  */
 export function createRationDesk(saved?: DeskData): RationDesk {
   const data = readSaved(saved);
-  const stock: Record<Item, number> = emptyCounts(ITEMS); // R11: every item starts at 0
+  const stock = data.stock; // R11: every item starts at 0 unless saved
 
   function findFamily(cnic: string): Family | undefined {
     return data.families.find((f) => f.cnic === cnic);
@@ -223,20 +278,24 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     getData() {
-      return { families: data.families.map((f) => ({ ...f })) };
+      return { families: data.families.map((f) => ({ ...f })), stock: { ...stock } };
     },
 
-    // Not built yet: addStock and getLowStockItems (Feature 2 tasks 4 and 12),
-    // distribute (Feature 3), getMonthlyReport (Feature 4). Safe placeholders until built.
-    addStock() {
-      return NOT_BUILT;
+    addStock(item, quantity) {
+      const error = checkItem(item) ?? checkQuantity(quantity); // R12: item first, then quantity
+      if (error) return { ok: false, error };
+      if (!isItem(item)) return { ok: false, error: "Choose an item from the list" };
+      stock[item] += quantity;
+      return { ok: true };
     },
     getStock() {
       return { ...stock };
     },
     getLowStockItems() {
-      return [];
+      return findLowItems(stock);
     },
+
+    // Not built yet: distribute (Feature 3), getMonthlyReport (Feature 4). Safe placeholders until built.
     distribute() {
       return NOT_BUILT;
     },

@@ -8,6 +8,9 @@ export default function Home() {
         <li>
           <Link href="/families">Families</Link>
         </li>
+        <li>
+          <Link href="/stock">Stock</Link>
+        </li>
       </ul>
     </main>
   );
